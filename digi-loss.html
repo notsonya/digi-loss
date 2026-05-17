@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>digi-loss</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "MS Sans Serif", Arial, sans-serif;
+      background: url("soft circuitry copy 2.png") center center / cover no-repeat;
+      overflow: hidden;
+      height: 100vh;
+      user-select: none;
+    }
+
+    .window {
+      position: fixed;
+      background: linear-gradient(90deg, #000080 0%, #1084d7 100%);
+      border: 2px solid;
+      border-color: #dfdfdf #808080 #808080 #dfdfdf;
+      box-shadow: 1px 1px 0 #000000, 2px 2px 0 #dfdfdf;
+      display: flex;
+      flex-direction: column;
+      font-family: "MS Sans Serif", Arial, sans-serif;
+    }
+
+    .window-title {
+      background: linear-gradient(90deg, #000080 0%, #1084d7 100%);
+      color: white;
+      padding: 2px 2px;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: move;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+      flex-shrink: 0;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .window-title span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .window-buttons {
+      display: flex;
+      gap: 2px;
+    }
+
+    .window-btn {
+      width: 16px;
+      height: 14px;
+      background: linear-gradient(135deg, #dfdfdf 0%, #808080 100%);
+      border: 2px outset #dfdfdf;
+      cursor: pointer;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: black;
+      font-weight: bold;
+    }
+
+    .window-btn:active {
+      border-style: inset;
+      background: linear-gradient(135deg, #808080 0%, #dfdfdf 100%);
+    }
+
+    .window-content {
+      background: #c0c0c0;
+      padding: 4px;
+      border: 2px solid;
+      border-color: #dfdfdf #000000 #000000 #dfdfdf;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .item-image {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .item-text-content {
+      width: 100%;
+      padding: 8px;
+      font-size: 9px;
+      text-align: center;
+      color: #000;
+      background: white;
+      border: 1px solid #c0c0c0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      line-height: 1.2;
+      height: auto;
+      max-height: none;
+    }
+
+    .window-content img {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+    }
+
+    .dragging {
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <div id="windows-container"></div>
+
+  <script>
+    // Fetch from Are.na channel
+    async function fetchAreNaChannel() {
+      try {
+        // Replace 'digi-loss' with your actual channel slug if different
+        const channelSlug = 'digi-loss';
+        let allItems = [];
+        let page = 1;
+        let hasMore = true;
+
+        // Paginate through all content (Are.na API returns 25 per page max)
+        while (hasMore) {
+          const response = await fetch(`https://api.are.na/v2/channels/${channelSlug}?per=100&page=${page}`);
+          const data = await response.json();
+          
+          if (!data.contents || data.contents.length === 0) {
+            hasMore = false;
+            break;
+          }
+
+          data.contents.forEach(content => {
+            if (content.class === 'Image') {
+              allItems.push({
+                title: content.title || content.image.filename || 'Untitled',
+                src: content.image.display.url,
+                type: 'image'
+              });
+            } else if (content.class === 'Text') {
+              const textContent = content.content_html ? content.content_html.replace(/<[^>]*>/g, '') : content.content || '';
+              allItems.push({
+                title: content.title || 'Text',
+                text: textContent,
+                type: 'text'
+              });
+            }
+          });
+
+          page++;
+          // Stop if we've loaded all content
+          if (data.contents.length < 100) {
+            hasMore = false;
+          }
+        }
+        
+        console.log(`Loaded ${allItems.length} items from Are.na`);
+        return allItems;
+      } catch (error) {
+        console.error('Error fetching Are.na channel:', error);
+        return [];
+      }
+    }
+
+    // Create individual windows for each item
+    function createWindows(items) {
+      const container = document.getElementById('windows-container');
+      const windowWidth = window.innerWidth;
+      const windowHeight = window.innerHeight;
+      
+      items.forEach((item, idx) => {
+        // Randomly spread windows across the page
+        const x = Math.random() * (windowWidth - 400);
+        const y = Math.random() * (windowHeight - 400);
+        
+        // Random sizes for variety
+        const widthOptions = [280, 320, 360];
+        const width = widthOptions[Math.floor(Math.random() * widthOptions.length)];
+
+        const windowEl = document.createElement('div');
+        windowEl.className = 'window';
+        windowEl.style.left = x + 'px';
+        windowEl.style.top = y + 'px';
+        windowEl.style.width = width + 'px';
+
+        let contentHTML = '';
+        if (item.type === 'image') {
+          contentHTML = `<img src="${item.src}" alt="${item.title}" class="item-image" />`;
+          windowEl.style.height = '300px';
+        } else {
+          contentHTML = `<div class="item-text-content">${item.text}</div>`;
+          // Don't set height for text—let it auto-size
+        }
+
+        windowEl.innerHTML = `
+          <div class="window-title">
+            <span>${item.title.substring(0, 40)}</span>
+            <div class="window-buttons">
+              <button class="window-btn">_</button>
+              <button class="window-btn">□</button>
+              <button class="window-btn">✕</button>
+            </div>
+          </div>
+          <div class="window-content">
+            ${contentHTML}
+          </div>
+        `;
+
+        container.appendChild(windowEl);
+        
+        // For text windows, measure and set height after rendering
+        if (item.type === 'text') {
+          setTimeout(() => {
+            const titleBar = windowEl.querySelector('.window-title');
+            const contentDiv = windowEl.querySelector('.window-content');
+            const textDiv = windowEl.querySelector('.item-text-content');
+            
+            const totalHeight = titleBar.offsetHeight + textDiv.scrollHeight + 8; // +8 for padding
+            windowEl.style.height = totalHeight + 'px';
+          }, 0);
+        }
+        
+        makeWindowDraggable(windowEl);
+      });
+    }
+
+    // Make windows draggable
+    function makeWindowDraggable(win) {
+      const titleBar = win.querySelector('.window-title');
+      let isDragging = false;
+      let offset = { x: 0, y: 0 };
+
+      titleBar.addEventListener('mousedown', (e) => {
+        if (e.target.classList.contains('window-btn')) return;
+        isDragging = true;
+        offset.x = e.clientX - win.offsetLeft;
+        offset.y = e.clientY - win.offsetTop;
+        win.classList.add('dragging');
+        win.style.zIndex = 10000 + parseInt(Math.random() * 1000);
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (isDragging) {
+          win.style.left = (e.clientX - offset.x) + 'px';
+          win.style.top = (e.clientY - offset.y) + 'px';
+        }
+      });
+
+      document.addEventListener('mouseup', () => {
+        isDragging = false;
+        win.classList.remove('dragging');
+      });
+
+      // Close button
+      const closeBtn = win.querySelector('.window-btn:nth-child(3)');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          win.style.display = 'none';
+        });
+      }
+    }
+
+    // Initialize with Are.na data
+    fetchAreNaChannel().then(items => {
+      if (items.length === 0) {
+        console.warn('No items loaded from Are.na. Check channel slug and network connection.');
+      }
+      createWindows(items);
+    });
+  </script>
+</body>
+</html>
